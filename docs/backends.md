@@ -47,7 +47,7 @@ The limit does not make the call shorter. The error reaches the caller only afte
 
 ## Errors at start
 
-The plugin raises `RuntimeError` when it cannot start.
+The plugin raises `RuntimeError` at start for these problems in the `backends` list.
 
 | Message | Cause |
 | :--- | :--- |

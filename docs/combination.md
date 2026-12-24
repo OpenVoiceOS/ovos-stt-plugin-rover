@@ -16,7 +16,7 @@ ROVER aligns the transcripts into one network of word positions, then takes a vo
 
 1. The plugin splits each transcript at white space. Two words match only when their text is the same, so letter case and punctuation count.
 2. The first transcript is the base. The plugin adds each other transcript with a dynamic programming alignment, one at a time. A substitution or an inserted word costs 1, and a match costs 0.
-3. A position holds each word that a transcript has there. It holds an empty entry for a transcript that has no word there. A missing word costs 1 at a position without an empty entry, and 0 at a position with one.
+3. A position holds each word that a transcript has there. It holds an empty entry for a transcript that has no word there. A missing word costs 1 at a position without an empty entry, and 0 at a position with one. Before the first word of the added transcript, it always costs 1.
 4. At each position, the entry with the most votes wins. In a tie, the longer word wins. When the words have the same length, the word that sorts last by code point wins.
 5. The plugin joins the winners with spaces.
 

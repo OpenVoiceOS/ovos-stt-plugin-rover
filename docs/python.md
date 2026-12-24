@@ -21,12 +21,12 @@ print(IterativeROVER().fit(hyps))
 print(WeightedROVER(weights=[2.0, 1.0, 1.0]).fit(hyps))
 ```
 
-`fit` takes one or more strings and returns one string.
+`fit` takes a list of one or more strings and returns one string.
 
 | Class | Constructor arguments |
 | :--- | :--- |
 | `ROVER` | `tokenizer`, `detokenizer`, `silent` |
-| `WeightedROVER` | `weights`, then the arguments of `ROVER` |
+| `WeightedROVER` | `weights`, and the arguments of `ROVER` as keyword arguments |
 | `IterativeROVER` | the arguments of `ROVER` |
 
 - `tokenizer` turns a string into a list of words. The default splits at white space.

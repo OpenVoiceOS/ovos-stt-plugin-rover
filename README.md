@@ -25,8 +25,10 @@ Run the command in the environment that runs OpenVoiceOS. Install each backend p
 The example below uses three backend plugins. Install them first.
 
 ```bash
-uv pip install ovos-stt-plugin-vosk ovos-stt-plugin-fasterwhisper ovos-stt-plugin-wav2vec
+uv pip install --prerelease=allow ovos-stt-plugin-vosk ovos-stt-plugin-fasterwhisper ovos-stt-plugin-wav2vec
 ```
+
+Use `--prerelease=allow`, because the stable `ovos-stt-plugin-wav2vec` makes `available_languages` [raise an error](docs/backends.md#languages).
 
 Then add this block to `mycroft.conf`:
 

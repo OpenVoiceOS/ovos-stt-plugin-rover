@@ -26,7 +26,7 @@ uv pip install --python .venv/bin/python --prerelease=allow -e . numpy
 
 The repository has no test suite, and no workflow runs a lint step.
 
-`.github/workflows/build_tests.yml` runs on each push with Python 3.11. It runs these steps:
+`.github/workflows/build_tests.yml` runs on each push with Python 3.11. It installs `build`, `wheel` and system packages. Then it runs these steps:
 
 ```bash
 python setup.py sdist
