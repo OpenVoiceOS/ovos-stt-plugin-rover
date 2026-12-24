@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1a2](https://github.com/OpenVoiceOS/ovos-stt-plugin-rover/tree/0.1.1a2) (2026-12-24)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-rover/compare/0.1.1a1...0.1.1a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#17](https://github.com/OpenVoiceOS/ovos-stt-plugin-rover/pull/17) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.1a1](https://github.com/OpenVoiceOS/ovos-stt-plugin-rover/tree/0.1.1a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-plugin-rover/compare/0.1.0a3...0.1.1a1)
