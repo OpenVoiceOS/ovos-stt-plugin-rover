@@ -1,128 +1,108 @@
-# OVOS ROVER Aggregation STT Plugin
+# ovos-stt-plugin-rover
 
-This plugin provides a **meta-STT engine** for OVOS that aggregates the output of multiple individual STT backends using the **ROVER** (Recognizer Output Voting Error Reduction) algorithm.
-It delivers **higher transcription accuracy** at the cost of **additional compute**, making it useful in environments where correctness is prioritized over latency or energy use.
+<!-- agent-hint
+covers: what the plugin does, how to install it, its mycroft.conf block and keys
+source: ovos_stt_plugin_rover/__init__.py, ovos_stt_plugin_rover/rover.py, setup.py, requirements.txt
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
----
+This [OpenVoiceOS](https://github.com/OpenVoiceOS) speech-to-text (STT) plugin runs several STT plugins on the same audio. It aligns their transcripts and takes a vote on each word. This method is ROVER (Fiscus 1997, section 2). Each utterance runs all the backend plugins, so it needs more compute and memory than one plugin.
 
-## What is ROVER?
-
-**ROVER** is a post-processing method introduced by [J. G. Fiscus (ASRU 1997)](https://people.csail.mit.edu/joe/sctk-1.2/doc/rover/rover.htm).
-It aligns multiple ASR hypotheses using a dynamic-programming sequence alignment algorithm, constructs a **Word Transition Network (WTN)**, and performs **majority voting** at each aligned position to produce a consensus output.
-
-ROVER reduces the impact of individual backend biases or failure modes:
-
-* If one backend misrecognizes a word but the others agree, the majority vote corrects it.
-* If multiple hypotheses disagree, the alignment layer compensates for insertions, deletions, and substitutions.
-
-In practice, ROVER improves accuracy most when backends have **different error characteristics** (e.g., one acoustic model excels at noisy speech, another at accents, another at punctuation).
-
----
-
-## Why Use This Plugin?
-
-This plugin allows you to run **any number of OVOS STT plugins in parallel** and merge their results into a single transcript.
-
-### ✔ Benefits
-
-* Higher transcription accuracy
-* Robust to backend-specific errors
-* Supports arbitrary mix of engines (Whisper, Vosk, DeepSpeech, external APIs, etc.)
-* Parallel execution for maximal throughput
-* Timeout and failure isolation per backend
-
-### ✘ Costs
-
-* More compute (N STT engines run instead of 1)
-* Possibly higher memory use
-* Increased latency proportional to the slowest backend (unless using aggressive timeouts)
-
-If accuracy is critical (assistants in noisy environments, smart home devices, call-center AI, transcription services) the gain can be significant.
-
----
-
-## Installation
+## Install
 
 ```bash
-pip install ovos-stt-plugin-rover
+uv pip install --prerelease=allow ovos-stt-plugin-rover numpy
 ```
 
-Ensure that the backend STT plugins you want to aggregate are installed as well.
+Use `--prerelease=allow`, because the `algo` and `weight` keys exist only in prereleases. The plugin imports NumPy, but its package metadata does not require it ([issue #14](https://github.com/OpenVoiceOS/ovos-stt-plugin-rover/issues/14)). The command installs NumPy too.
 
----
+Run the command in the environment that runs OpenVoiceOS. Install each backend plugin in the same environment. Then restart OpenVoiceOS.
 
-## Configuration Example
+## Configuration
 
-Add this to your `mycroft.conf`:
+The example below uses three backend plugins. Install them first.
+
+```bash
+uv pip install --prerelease=allow ovos-stt-plugin-vosk ovos-stt-plugin-fasterwhisper ovos-stt-plugin-wav2vec
+```
+
+Use `--prerelease=allow`, because the stable `ovos-stt-plugin-wav2vec` makes `available_languages` [raise an error](docs/backends.md#languages).
+
+Then add this block to `mycroft.conf`:
 
 ```json
 {
   "stt": {
     "module": "ovos-stt-plugin-rover",
     "ovos-stt-plugin-rover": {
-        "timeout": 12,
-        "workers": 4,
-        "backends": [
-          {
-            "module": "ovos-stt-plugin-whisper",
-            "config": {
-              "model": "small.en"
-            }
-          },
-          {
-            "module": "ovos-stt-plugin-vosk",
-            "config": {
-              "model": "vosk-model-en-us"
-            }
-          },
-          {
-            "module": "ovos-stt-plugin-xxx",
-            "config": {
-              "model": "..."
-            }
-          }
-        ]
+      "algo": "ROVER",
+      "timeout": 60,
+      "backends": [
+        {"module": "ovos-stt-plugin-vosk", "config": {}},
+        {"module": "ovos-stt-plugin-fasterwhisper", "config": {}},
+        {"module": "ovos-stt-plugin-wav2vec", "config": {}}
+      ]
     }
   }
 }
 ```
 
-### Fields
+The keys go in the `stt.ovos-stt-plugin-rover` section.
 
-| Key        | Meaning                                        |
-| ---------- | ---------------------------------------------- |
-| `timeout`  | Total timeout for all backends to complete     |
-| `workers`  | Max number of parallel threads                 |
-| `backends` | List of STT backends to load & ROVER-aggregate |
+| Key | Default | Effect |
+| :--- | :--- | :--- |
+| `backends` | required | The list of STT plugins to run. |
+| `backends[].module` | required | The entry point name of an STT plugin. |
+| `backends[].config` | `{}` | The configuration that this backend receives. |
+| `backends[].weight` | `1.0` | The vote weight, for `wROVER` only. Read [its limits](docs/combination.md#limits-of-wrover) first. |
+| `algo` | `ROVER` | `ROVER`, `wROVER` or `itROVER`. Letter case has no effect. Another value selects `ROVER`. |
+| `timeout` | `10.0` | The time limit in seconds for all backends together. |
+| `workers` | number of entries in `backends` | The maximum number of backends that run at the same time. |
 
-Any STT backend supported by OVOS can be loaded here.
+Obey these rules:
 
----
+- Put the settings of a backend in its `config` object. The plugin does not give a backend its own `stt.<module>` block.
+- Set `timeout` above the time of your slowest backend. A backend that passes the limit makes the [whole call fail](docs/backends.md#time-limit). The example uses 60 seconds.
+- Use three or more backends. With two backends and `ROVER`, each difference is a tie, and the longer word wins.
 
-## How It Works
+## Example
 
-1. The plugin loads all configured STT backends.
-2. A thread pool executes each backend in parallel on the same audio.
-3. Each backend has isolated timeout and exception handling.
-4. Successful transcripts are collected.
-5. If only one transcript succeeds → returned directly.
-   If multiple → passed to the internal ROVER engine.
-6. ROVER aligns the sequences, constructs a WTN, and performs majority voting.
-7. The consensus transcript is returned to OVOS.
+This code runs the plugin on an audio file. `speech.wav` is a recording of your own.
 
----
+```python
+from ovos_plugin_manager.utils.audio import AudioData
+from ovos_stt_plugin_rover import ROVERSTT
 
-## When Should You Use This?
+stt = ROVERSTT(config={
+    "timeout": 60,
+    "backends": [
+        {"module": "ovos-stt-plugin-vosk"},
+        {"module": "ovos-stt-plugin-fasterwhisper"},
+        {"module": "ovos-stt-plugin-wav2vec"},
+    ],
+})
 
-Use ROVER-STT when:
+audio = AudioData.from_file("speech.wav")
+print(stt.execute(audio, language="en"))
+```
 
-* **Accuracy is more important than compute cost**
-* The system has **multiple ASR models with complementary strengths**
-* You need **robustness** against individual backend failures
-* You want **ensemble behavior** without modifying backend models
+The printed text is the transcript that the vote selects.
 
-Avoid it when:
+## Documentation
 
-* You are running on **resource-constrained hardware**
-* You require **low-latency** responses
+| Page | What you get there |
+| :--- | :--- |
+| [Backends](docs/backends.md) | What a backend receives, what happens when it fails, and the languages. |
+| [How the transcripts combine](docs/combination.md) | The alignment, the vote, the three algorithms and their limits. |
+| [Use from Python](docs/python.md) | The plugin class, and the vote on text without audio. |
+| [STT plugins, OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/stt-plugins/) | The other STT plugins and how to select one. |
 
+## Credits
+
+The vote method is ROVER. Reference: Fiscus, J. G. (1997). "A post-processing system to yield reduced word error rates: Recognizer Output Voting Error Reduction (ROVER)". Proc. IEEE ASRU Workshop, pp. 347-354. [doi:10.1109/ASRU.1997.659110](https://doi.org/10.1109/ASRU.1997.659110). The author's text is in the [NIST SCTK documentation](https://people.csail.mit.edu/joe/sctk-1.2/doc/rover/rover.htm).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
